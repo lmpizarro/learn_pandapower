@@ -1,2 +1,5 @@
 ./Readme.md
 ./tmp/*
+./tmp/*.py
+tmp/*
+tmp/*.py
