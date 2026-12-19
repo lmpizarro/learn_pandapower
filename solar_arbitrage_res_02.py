@@ -67,7 +67,7 @@ def create_transformers(net, n_pv, n_pv_inv, n2, n3, fault=False):
     )
  
 # 1. Build the 5-Bus Network (MV: 13.2 kV | PV+BESS: 0.4 kV | LV Load: 0.4 kV L-L / 0.231 kV L-N)
-def build_pv_bess_network(include_bess=True, max_e_mwh=0.75):
+def build_pv_bess_network(include_bess=True, max_e_mwh=0.75) -> pp.pandapowerNet:
     """_summary_
 
     Args:
@@ -109,7 +109,7 @@ def build_pv_bess_network(include_bess=True, max_e_mwh=0.75):
     pp.create_load(net, bus=n3, p_mw=0.35, q_mvar=0.12, name="LV Load")
     return net
 
-def build_sc_network():
+def build_sc_network() -> pp.pandapowerNet:
     net = pp.create_empty_network(f_hz=50.0)
 
     # 1. Buses (13.2 kV MV and 0.4 kV LV)
