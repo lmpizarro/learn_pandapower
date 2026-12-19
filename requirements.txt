@@ -1,0 +1,9 @@
+# Core power system modeling, time-series, and IEC 60909 short-circuit analysis
+pandapower>=2.14.0
+
+# Numerical computing and time-series data handling
+numpy>=1.24.0
+pandas>=2.0.0
+
+# Visualization for power profiles, SoC tracking, and arbitrage plots
+matplotlib>=3.7.0
