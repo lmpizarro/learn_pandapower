@@ -3,3 +3,4 @@
 ./tmp/*.py
 tmp/*
 tmp/*.py
+__pycache__
