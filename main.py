@@ -85,7 +85,10 @@ def summarize_case(ow, label):
     }
 
 
-if __name__ == "__main__":
+def main():
+    """
+        solar arbitrage
+    """
     # 3. Generate Identical 24-Hour Solar, Load, and Tariff Profiles
     np.random.seed(42)
     n_steps = 96
@@ -176,3 +179,6 @@ if __name__ == "__main__":
     print(res_1ph.round(3).to_string(index=False))
 
     grph.plots_pyplot(ow_base=ow_base, ow_yr1=ow_yr1, ow_yr10=ow_yr10, t_hours=t_hours)
+
+if __name__ == "__main__":
+    main()
