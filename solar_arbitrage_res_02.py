@@ -6,17 +6,16 @@ from pandapower.control import ConstControl
 from pandapower.control.basic_controller import Controller
 from pandapower.timeseries import DFData, OutputWriter, run_timeseries
 
-from defs import NominalVoltage
-from components import Bus
-from graphics import plots_pyplot
-
+import defs as defs
+import components as electComps
+import graphics as grph
 
 def create_buses(net):
-    n1 = Bus(net, vn_kv=NominalVoltage.MEDIUM_VOLTAGE).create()
-    n_pv = Bus(net, vn_kv=NominalVoltage.MEDIUM_VOLTAGE).create()
-    n_pv_inv = Bus(net, vn_kv=NominalVoltage.LOW_VOLTAGE_LL).create()
-    n2 = Bus(net, vn_kv=NominalVoltage.MEDIUM_VOLTAGE).create()
-    n3 = Bus(net, vn_kv=NominalVoltage.LOW_VOLTAGE_LL).create()
+    n1 = electComps.Bus(net, vn_kv=defs.NominalVoltage.MEDIUM_VOLTAGE).create()
+    n_pv = electComps.Bus(net, vn_kv=defs.NominalVoltage.MEDIUM_VOLTAGE).create()
+    n_pv_inv = electComps.Bus(net, vn_kv=defs.NominalVoltage.LOW_VOLTAGE_LL).create()
+    n2 = electComps.Bus(net, vn_kv=defs.NominalVoltage.MEDIUM_VOLTAGE).create()
+    n3 = electComps.Bus(net, vn_kv=defs.NominalVoltage.LOW_VOLTAGE_LL).create()
 
     return n1, n_pv, n_pv_inv, n2, n3
 
@@ -402,4 +401,4 @@ if __name__ == "__main__":
     print(res_1ph.round(3).to_string(index=False))
 
 
-    plots_pyplot(ow_base=ow_base, ow_yr1=ow_yr1, ow_yr10=ow_yr10, t_hours=t_hours)
+    grph.plots_pyplot(ow_base=ow_base, ow_yr1=ow_yr1, ow_yr10=ow_yr10, t_hours=t_hours)
