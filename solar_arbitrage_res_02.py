@@ -1,14 +1,15 @@
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import pandapower as pp
+import pandapower.shortcircuit as sc
 from pandapower.control import ConstControl
 from pandapower.control.basic_controller import Controller
 from pandapower.timeseries import DFData, OutputWriter, run_timeseries
-import pandapower.shortcircuit as sc
 
 from defs import NominalVoltage
 from components import Bus
+from graphics import plots_pyplot
+
 
 def create_buses(net):
     n1 = Bus(net, vn_kv=NominalVoltage.MEDIUM_VOLTAGE).create()
@@ -20,88 +21,51 @@ def create_buses(net):
     return n1, n_pv, n_pv_inv, n2, n3
 
 def create_transformers(net, n_pv, n_pv_inv, n2, n3, fault=False):
-    if fault:
-        # 4. PV + BESS Step-Up Transformer (0.4 / 13.2 kV, 0.5 MVA, Dyn11)
-        pp.create_transformer_from_parameters(
-            net,
-            hv_bus=n_pv,
-            lv_bus=n_pv_inv,
-            sn_mva=0.5,
-            vn_hv_kv=13.2,
-            vn_lv_kv=0.4,
-            vk_percent=4.5,
-            vkr_percent=1.2,
-            pfe_kw=1.1,
-            i0_percent=0.3,
-            vector_group="Dyn",
-            shift_degree=330,
-            # --- Zero-Sequence Parameters ---
-            vk0_percent=4.2,        # Zero-sequence leakage impedance (~0.9-1.0 * vk_percent)
-            vkr0_percent=1.2,       # Zero-sequence resistive component
-            mag0_percent=100.0,     # Zero-sequence magnetizing-to-leakage ratio (Z_mag0 / Z0)
-            mag0_rx=0.4,            # Zero-sequence magnetizing R/X ratio
-            si0_hv_partial=0.9,     # Leakage distribution factor on HV side (0.9 typical)
-            name="Trafo PV 0.4/13.2 kV",
-        )
+    # 4. PV + BESS Step-Up Transformer (0.4 / 13.2 kV, 0.5 MVA, Dyn11)
+    pp.create_transformer_from_parameters(
+        net,
+        hv_bus=n_pv,
+        lv_bus=n_pv_inv,
+        sn_mva=0.5,
+        vn_hv_kv=13.2,
+        vn_lv_kv=0.4,
+        vk_percent=4.5,
+        vkr_percent=1.2,
+        pfe_kw=1.1,
+        i0_percent=0.3,
+        vector_group="Dyn" if fault else "Dyn11",
+        shift_degree=330,
+        # --- Zero-Sequence Parameters ---
+        vk0_percent=4.2,        # Zero-sequence leakage impedance (~0.9-1.0 * vk_percent)
+        vkr0_percent=1.2,       # Zero-sequence resistive component
+        mag0_percent=100.0,     # Zero-sequence magnetizing-to-leakage ratio (Z_mag0 / Z0)
+        mag0_rx=0.4,            # Zero-sequence magnetizing R/X ratio
+        si0_hv_partial=0.9,     # Leakage distribution factor on HV side (0.9 typical)
+        name="Trafo PV 0.4/13.2 kV",
+    )
 
-        # 5. Load Step-Down Transformer (13.2 / 0.4 kV, 0.63 MVA, Dyn5)
-        pp.create_transformer_from_parameters(
-            net,
-            hv_bus=n2,
-            lv_bus=n3,
-            sn_mva=0.63,
-            vn_hv_kv=13.2,
-            vn_lv_kv=0.4,
-            vk_percent=4.0,
-            vkr_percent=1.1,
-            pfe_kw=1.3,
-            i0_percent=0.25,
-            vector_group="Dyn",
-            shift_degree=150,
-            # --- Zero-Sequence Parameters ---
-            vk0_percent=3.8,
-            vkr0_percent=1.1,
-            mag0_percent=100.0,
-            mag0_rx=0.4,
-            si0_hv_partial=0.9,
-            name="Trafo Load 13.2/0.4 kV",
-        )
-
-    else:
-        # Step-Up Transformer (0.4 kV <-> 13.2 kV, 0.5 MVA, Dyn11)
-        pp.create_transformer_from_parameters(
-            net,
-            hv_bus=n_pv,
-            lv_bus=n_pv_inv,
-            sn_mva=0.5,
-            vn_hv_kv=13.2,
-            vn_lv_kv=0.4,
-            vk_percent=4.5,
-            vkr_percent=1.2,
-            pfe_kw=1.1,
-            i0_percent=0.3,
-            vector_group="Dyn11",
-            shift_degree=330,
-            name="Trafo PV 0.4/13.2 kV",
-        )
-
-        # Load Step-Down Transformer (13.2 kV -> 0.4 kV, 0.63 MVA, Dyn5)
-        pp.create_transformer_from_parameters(
-            net,
-            hv_bus=n2,
-            lv_bus=n3,
-            sn_mva=0.63,
-            vn_hv_kv=13.2,
-            vn_lv_kv=0.4,
-            vk_percent=4.0,
-            vkr_percent=1.1,
-            pfe_kw=1.3,
-            i0_percent=0.25,
-            vector_group="Dyn5",
-            shift_degree=150,
-            name="Trafo Load 13.2/0.4 kV",
-        )
-
+    # 5. Load Step-Down Transformer (13.2 / 0.4 kV, 0.63 MVA, Dyn5)
+    pp.create_transformer_from_parameters(
+        net,
+        hv_bus=n2,
+        lv_bus=n3,
+        sn_mva=0.63,
+        vn_hv_kv=13.2,
+        vn_lv_kv=0.4,
+        vk_percent=4.0,
+        vkr_percent=1.1,
+        pfe_kw=1.3,
+        i0_percent=0.25,
+        vector_group="Dyn" if fault else "Dyn5",
+        shift_degree=150,
+        # --- Zero-Sequence Parameters ---
+        vk0_percent=3.8,
+        vkr0_percent=1.1,
+        mag0_percent=100.0,
+        mag0_rx=0.4,
+        si0_hv_partial=0.9,
+        name="Trafo Load 13.2/0.4 kV",
+    )
  
 # 1. Build the 5-Bus Network (MV: 13.2 kV | PV+BESS: 0.4 kV | LV Load: 0.4 kV L-L / 0.231 kV L-N)
 def build_pv_bess_network(include_bess=True, max_e_mwh=0.75):
@@ -353,92 +317,6 @@ def summarize_case(ow, label):
         "Min_Evening_SoC_%": min_soc,
     }
 
-def plots(ow_base, ow_yr1, ow_yr10):
-    fig, (ax1, ax2) = plt.subplots(
-        2, 1, figsize=(11, 7.2), sharex=True, height_ratios=(2, 1)
-    )
-
-    ax1.axvspan(
-        18.0,
-        23.0,
-        color="#fef08a",
-        alpha=0.45,
-        label="Pico Tariff Window (18:00–23:00)",
-    )
-    ax1.plot(
-        t_hours,
-        ow_base.output["res_ext_grid.p_mw"][0],
-        label="Baseline Grid Import (No BESS)",
-        color="#ef4444",
-        linestyle="--",
-        linewidth=1.8,
-    )
-    ax1.plot(
-        t_hours,
-        ow_yr1.output["res_ext_grid.p_mw"][0],
-        label="Year 1 Grid Import (100% SOH = 0.55 MWh)",
-        color="#10b981",
-        linewidth=2.3,
-    )
-    ax1.plot(
-        t_hours,
-        ow_yr10.output["res_ext_grid.p_mw"][0],
-        label="Year 10 Grid Import (85% SOH = 0.468 MWh)",
-        color="#2563eb",
-        linestyle="-.",
-        linewidth=2.0,
-    )
-    ax1.set_ylabel("External Grid Import (MW)")
-    ax1.set_title(
-        "0.25 MW / 0.55 MWh BESS Peak-Shaving Verification: Year 1 vs. Year 10 (85% SOH)",
-        fontweight="bold",
-    )
-    ax1.legend(loc="upper left", fontsize=8.8)
-    ax1.grid(True, linestyle="--", alpha=0.4)
-
-    ax2.plot(
-        t_hours,
-        ow_yr1.output["storage.soc_percent"][0],
-        label="Year 1 SoC (100% SOH)",
-        color="#10b981",
-        linewidth=2.2,
-    )
-    ax2.plot(
-        t_hours,
-        ow_yr10.output["storage.soc_percent"][0],
-        label="Year 10 SoC (85% SOH)",
-        color="#2563eb",
-        linestyle="-.",
-        linewidth=2.0,
-    )
-    ax2.axhline(
-        90,
-        color="#ef4444",
-        linestyle="--",
-        linewidth=1.1,
-        label="SoC Limits (10%–90%)",
-    )
-    ax2.axhline(10, color="#ef4444", linestyle="--", linewidth=1.1)
-    ax2.set_xlabel("Time (Hours)")
-    ax2.set_ylabel("State of Charge (%)")
-    ax2.set_ylim(0, 100)
-    ax2.set_xticks(range(0, 25, 2))
-    ax2.legend(loc="upper left", fontsize=8.8)
-    ax2.grid(True, linestyle="--", alpha=0.4)
-
-    plt.tight_layout()
-    plt.show()
-
-def call_pandapower_plot(net):
-    import pandapower.plotting as plot
-
-    # 1. Export the entire electrical model + bus coordinates as human-readable JSON
-    pp.to_json(net, "images/hybrid_pv_bess_network.json")
-
-    # 2. Export a scalable vector SVG single-line diagram via matplotlib
-    ax = plot.simple_plot(net, show_plot=False)
-    ax.figure.savefig("images/hybrid_pv_bess_sld.svg", format="svg", bbox_inches="tight")
-
 if __name__ == "__main__":
     # 3. Generate Identical 24-Hour Solar, Load, and Tariff Profiles
     np.random.seed(42)
@@ -524,6 +402,4 @@ if __name__ == "__main__":
     print(res_1ph.round(3).to_string(index=False))
 
 
-    plots(ow_base=ow_base, ow_yr1=ow_yr1, ow_yr10=ow_yr10)
-
-
+    plots_pyplot(ow_base=ow_base, ow_yr1=ow_yr1, ow_yr10=ow_yr10, t_hours=t_hours)
