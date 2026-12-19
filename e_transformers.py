@@ -1,3 +1,4 @@
+# e_transformer.py
 import pandapower as pp
 import defs as defs
 
@@ -32,7 +33,7 @@ def create_transformers(net: pp.pandapowerNet, n_pv, n_pv_inv, n2, n3, fault=Fal
         lv_bus=n3,
         sn_mva=0.63,
         vn_hv_kv=defs.NominalVoltage.MEDIUM_VOLTAGE,
-        vn_lv_kv=defs.NominalVoltage.MEDIUM_VOLTAGE,
+        vn_lv_kv=defs.NominalVoltage.LOW_VOLTAGE_LL,
         vk_percent=4.0,
         vkr_percent=1.1,
         pfe_kw=1.3,
