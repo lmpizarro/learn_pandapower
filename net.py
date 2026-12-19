@@ -20,7 +20,8 @@ def build_pv_bess_network(include_bess=True, max_e_mwh=0.75) -> pp.pandapowerNet
 
     pp.create_ext_grid(net, bus=n1, vm_pu=1.01, name="External Grid")
 
-    lns.create_lines(net, [("Line 1a (13.2 kV)", n1, n_pv), ("Line 1b (13.2 kV)", n_pv, n2)], False)
+    lines = [("Line 1a (13.2 kV)", n1, n_pv, "NAYY 4x50 SE", 0.6), ("Line 1b (13.2 kV)", n_pv, n2, "NAYY 4x50 SE", 0.6)]
+    lns.create_lines(net, lines, False)
 
     trfrmr.create_transformers(net, n_pv, n_pv_inv, n2, n3, fault=False)
 
@@ -60,7 +61,8 @@ def build_sc_network() -> pp.pandapowerNet:
         name="External Grid",
     )
     # 3. Medium Voltage Lines (NAYY 4x50 SE + Zero-Sequence Impedances)
-    lns.create_lines(net, [("Line 1a", n1, n_pv), ("Line 1b", n_pv, n2)], True)
+    lines = [("Line 1a", n1, n_pv, "NAYY 4x50 SE", 0.6), ("Line 1b", n_pv, n2, "NAYY 4x50 SE", 0.6)]
+    lns.create_lines(net, lines, True)
 
     trfrmr.create_transformers(net, n_pv, n_pv_inv, n2, n3, fault=True)
 
