@@ -1,4 +1,5 @@
 import pandapower as pp
+import defs as defs
 
 def create_transformers(net: pp.pandapowerNet, n_pv, n_pv_inv, n2, n3, fault=False):
     # 4. PV + BESS Step-Up Transformer (0.4 / 13.2 kV, 0.5 MVA, Dyn11)
@@ -7,8 +8,8 @@ def create_transformers(net: pp.pandapowerNet, n_pv, n_pv_inv, n2, n3, fault=Fal
         hv_bus=n_pv,
         lv_bus=n_pv_inv,
         sn_mva=0.5,
-        vn_hv_kv=13.2,
-        vn_lv_kv=0.4,
+        vn_hv_kv=defs.NominalVoltage.MEDIUM_VOLTAGE,
+        vn_lv_kv=defs.NominalVoltage.LOW_VOLTAGE_LL,
         vk_percent=4.5,
         vkr_percent=1.2,
         pfe_kw=1.1,
@@ -30,8 +31,8 @@ def create_transformers(net: pp.pandapowerNet, n_pv, n_pv_inv, n2, n3, fault=Fal
         hv_bus=n2,
         lv_bus=n3,
         sn_mva=0.63,
-        vn_hv_kv=13.2,
-        vn_lv_kv=0.4,
+        vn_hv_kv=defs.NominalVoltage.MEDIUM_VOLTAGE,
+        vn_lv_kv=defs.NominalVoltage.MEDIUM_VOLTAGE,
         vk_percent=4.0,
         vkr_percent=1.1,
         pfe_kw=1.3,

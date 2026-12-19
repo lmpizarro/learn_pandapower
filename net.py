@@ -1,6 +1,6 @@
 import pandapower as pp
 import buses as bss
-import transformers as trfrmr
+import e_transformers as trfrmr
 import lines as lns
 import components as cmpnts
 
