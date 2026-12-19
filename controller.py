@@ -1,6 +1,8 @@
 from pandapower.control.basic_controller import Controller
+from pandapower.control import ConstControl
 import pandapower as pp
 import numpy as np
+from pandapower.timeseries import DFData, OutputWriter, run_timeseries
 
 # 2. Load-Following Peak-Shaving + Solar-Clip-Only TOU Controller
 class LoadFollowingTOUBESSController(Controller):
@@ -105,4 +107,55 @@ class LoadFollowingTOUBESSController(Controller):
             soc + (delta_e / max_e) * 100.0
         )
         self.applied = True
+
+# 4. Run Simulation Helper Across SOH States
+def run_scenario(net: pp.pandapowerNet, ds_profiles, include_bess: bool, dt_hours, n_steps):
+
+    ConstControl(
+        net,
+        "sgen",
+        "p_mw",
+        [0],
+        data_source=ds_profiles,
+        profile_name=["pv_p_mw"],
+        order=0,
+    )
+    ConstControl(
+        net,
+        "load",
+        "p_mw",
+        [0],
+        data_source=ds_profiles,
+        profile_name=["load_p_mw"],
+        order=0,
+    )
+    ConstControl(
+        net,
+        "load",
+        "q_mvar",
+        [0],
+        data_source=ds_profiles,
+        profile_name=["load_q_mvar"],
+        order=0,
+    )
+
+    if include_bess:
+        LoadFollowingTOUBESSController(
+            net,
+            storage_idx=0,
+            sgen_idx=0,
+            load_idx=0,
+            dt_hours=dt_hours,
+            p_target_grid_mw=0.48,
+            order=1,
+        )
+
+    ow = OutputWriter(net, time_steps=range(n_steps), output_path=None)
+    ow.log_variable("res_ext_grid", "p_mw")
+    if include_bess:
+        ow.log_variable("res_storage", "p_mw")
+        ow.log_variable("storage", "soc_percent")
+
+    run_timeseries(net, time_steps=range(n_steps))
+    return ow
 

@@ -2,7 +2,6 @@ import numpy as np
 import pandas as pd
 import pandapower as pp
 import pandapower.shortcircuit as sc
-from pandapower.control import ConstControl
 from pandapower.timeseries import DFData, OutputWriter, run_timeseries
 
 import defs as defs
@@ -10,58 +9,8 @@ import graphics as grph
 import controller as cntrlr
 import net as nt
 
-# 4. Run Simulation Helper Across SOH States
-def run_scenario(net: pp.pandapowerNet):
 
-    ConstControl(
-        net,
-        "sgen",
-        "p_mw",
-        [0],
-        data_source=ds_profiles,
-        profile_name=["pv_p_mw"],
-        order=0,
-    )
-    ConstControl(
-        net,
-        "load",
-        "p_mw",
-        [0],
-        data_source=ds_profiles,
-        profile_name=["load_p_mw"],
-        order=0,
-    )
-    ConstControl(
-        net,
-        "load",
-        "q_mvar",
-        [0],
-        data_source=ds_profiles,
-        profile_name=["load_q_mvar"],
-        order=0,
-    )
-
-    if include_bess:
-        cntrlr.LoadFollowingTOUBESSController(
-            net,
-            storage_idx=0,
-            sgen_idx=0,
-            load_idx=0,
-            dt_hours=dt_hours,
-            p_target_grid_mw=0.48,
-            order=1,
-        )
-
-    ow = OutputWriter(net, time_steps=range(n_steps), output_path=None)
-    ow.log_variable("res_ext_grid", "p_mw")
-    if include_bess:
-        ow.log_variable("res_storage", "p_mw")
-        ow.log_variable("storage", "soc_percent")
-
-    run_timeseries(net, time_steps=range(n_steps))
-    return ow
-
-def summarize_case(ow, label):
+def summarize_case(ow, label, tariff_usd_mwh, dt_hours, pico_mask):
     grid_mw = ow.output["res_ext_grid.p_mw"][0]
     import_mwh = grid_mw.clip(lower=0) * dt_hours
     daily_cost = float((import_mwh * tariff_usd_mwh).sum())
@@ -87,7 +36,7 @@ def summarize_case(ow, label):
 
 def main():
     """
-        solar arbitrage
+    solar arbitrage
     """
     # 3. Generate Identical 24-Hour Solar, Load, and Tariff Profiles
     np.random.seed(42)
@@ -109,12 +58,6 @@ def main():
     )
     load_q_mvar = load_p_mw * (0.20 / 0.60)
 
-    tariff_usd_mwh = np.where(
-        (t_hours >= 18.0) & (t_hours < 23.0),
-        145.0,
-        np.where((t_hours >= 23.0) | (t_hours < 5.0), 55.0, 85.0),
-    )
-
     ds_profiles = DFData(
         pd.DataFrame(
             {"pv_p_mw": pv_profile, "load_p_mw": load_p_mw, "load_q_mvar": load_q_mvar}
@@ -126,28 +69,57 @@ def main():
     effective_mwh = 0.75 * (soh_pct / 100.0)
     net = nt.build_pv_bess_network(include_bess=include_bess, max_e_mwh=effective_mwh)
 
-    ow_base = run_scenario(net)
+    ow_base = cntrlr.run_scenario(
+        net,
+        ds_profiles=ds_profiles,
+        include_bess=include_bess,
+        dt_hours=dt_hours,
+        n_steps=n_steps,
+    )
 
     include_bess = True
     soh_pct = 100.0
     effective_mwh = 0.75 * (soh_pct / 100.0)
     net = nt.build_pv_bess_network(include_bess=include_bess, max_e_mwh=effective_mwh)
 
-    ow_yr1 = run_scenario(net)  # 0.750 MWh
+    ow_yr1 = cntrlr.run_scenario(
+        net,
+        ds_profiles=ds_profiles,
+        include_bess=include_bess,
+        dt_hours=dt_hours,
+        n_steps=n_steps,
+    )  # 0.750 MWh
 
     include_bess = True
     soh_pct = 85.0
     effective_mwh = 0.75 * (soh_pct / 100.0)
     net = nt.build_pv_bess_network(include_bess=include_bess, max_e_mwh=effective_mwh)
 
-    ow_yr10 = run_scenario(net)  # 0.6375 MWh
+    ow_yr10 = cntrlr.run_scenario(
+        net,
+        ds_profiles=ds_profiles,
+        include_bess=include_bess,
+        dt_hours=dt_hours,
+        n_steps=n_steps,
+    )  # 0.6375 MWh
 
     # 5. Extract Metrics & Verify Peak Shaving Retention
     pico_mask = (t_hours >= 18.0) & (t_hours < 23.0)
+    tariff_usd_mwh = np.where(
+        (t_hours >= 18.0) & (t_hours < 23.0),
+        145.0,
+        np.where((t_hours >= 23.0) | (t_hours < 5.0), 55.0, 85.0),
+    )
 
-    base_stats = summarize_case(ow_base, "Baseline (PV Only)")
-    yr1_stats = summarize_case(ow_yr1, "Year 1 (0.750 MWh / 100% SOH)")
-    yr10_stats = summarize_case(ow_yr10, "Year 10 (0.638 MWh / 85% SOH)")
+    base_stats = summarize_case(
+        ow_base, "Baseline (PV Only)", tariff_usd_mwh, dt_hours, pico_mask
+    )
+    yr1_stats = summarize_case(
+        ow_yr1, "Year 1 (0.750 MWh / 100% SOH)", tariff_usd_mwh, dt_hours, pico_mask
+    )
+    yr10_stats = summarize_case(
+        ow_yr10, "Year 10 (0.638 MWh / 85% SOH)", tariff_usd_mwh, dt_hours, pico_mask
+    )
 
     comp_df = pd.DataFrame([base_stats, yr1_stats, yr10_stats])
     comp_df["Peak_Shaved_kW"] = base_stats["Peak_Grid_kW"] - comp_df["Peak_Grid_kW"]
@@ -179,6 +151,7 @@ def main():
     print(res_1ph.round(3).to_string(index=False))
 
     grph.plots_pyplot(ow_base=ow_base, ow_yr1=ow_yr1, ow_yr10=ow_yr10, t_hours=t_hours)
+
 
 if __name__ == "__main__":
     main()
