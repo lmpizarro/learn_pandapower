@@ -421,6 +421,15 @@ def plots(ow_base, ow_yr1, ow_yr10):
     plt.tight_layout()
     plt.show()
 
+def call_pandapower_plot(net):
+    import pandapower.plotting as plot
+
+    # 1. Export the entire electrical model + bus coordinates as human-readable JSON
+    pp.to_json(net, "images/hybrid_pv_bess_network.json")
+
+    # 2. Export a scalable vector SVG single-line diagram via matplotlib
+    ax = plot.simple_plot(net, show_plot=False)
+    ax.figure.savefig("images/hybrid_pv_bess_sld.svg", format="svg", bbox_inches="tight")
 
 if __name__ == "__main__":
     # 3. Generate Identical 24-Hour Solar, Load, and Tariff Profiles
@@ -510,11 +519,3 @@ if __name__ == "__main__":
     plots(ow_base=ow_base, ow_yr1=ow_yr1, ow_yr10=ow_yr10)
 
 
-    import pandapower.plotting as plot
-
-    # 1. Export the entire electrical model + bus coordinates as human-readable JSON
-    pp.to_json(net, "images/hybrid_pv_bess_network.json")
-
-    # 2. Export a scalable vector SVG single-line diagram via matplotlib
-    ax = plot.simple_plot(net, show_plot=False)
-    ax.figure.savefig("images/hybrid_pv_bess_sld.svg", format="svg", bbox_inches="tight")
