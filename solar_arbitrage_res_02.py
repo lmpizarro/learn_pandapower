@@ -10,6 +10,7 @@ import defs as defs
 import components as electComps
 import graphics as grph
 
+
 def create_buses(net: pp.pandapowerNet):
     n1 = electComps.Bus(net, vn_kv=defs.NominalVoltage.MEDIUM_VOLTAGE).create()
     n_pv = electComps.Bus(net, vn_kv=defs.NominalVoltage.MEDIUM_VOLTAGE).create()
@@ -18,6 +19,7 @@ def create_buses(net: pp.pandapowerNet):
     n3 = electComps.Bus(net, vn_kv=defs.NominalVoltage.LOW_VOLTAGE_LL).create()
 
     return n1, n_pv, n_pv_inv, n2, n3
+
 
 def create_transformers(net: pp.pandapowerNet, n_pv, n_pv_inv, n2, n3, fault=False):
     # 4. PV + BESS Step-Up Transformer (0.4 / 13.2 kV, 0.5 MVA, Dyn11)
@@ -35,11 +37,11 @@ def create_transformers(net: pp.pandapowerNet, n_pv, n_pv_inv, n2, n3, fault=Fal
         vector_group="Dyn" if fault else "Dyn11",
         shift_degree=330,
         # --- Zero-Sequence Parameters ---
-        vk0_percent=4.2,        # Zero-sequence leakage impedance (~0.9-1.0 * vk_percent)
-        vkr0_percent=1.2,       # Zero-sequence resistive component
-        mag0_percent=100.0,     # Zero-sequence magnetizing-to-leakage ratio (Z_mag0 / Z0)
-        mag0_rx=0.4,            # Zero-sequence magnetizing R/X ratio
-        si0_hv_partial=0.9,     # Leakage distribution factor on HV side (0.9 typical)
+        vk0_percent=4.2,  # Zero-sequence leakage impedance (~0.9-1.0 * vk_percent)
+        vkr0_percent=1.2,  # Zero-sequence resistive component
+        mag0_percent=100.0,  # Zero-sequence magnetizing-to-leakage ratio (Z_mag0 / Z0)
+        mag0_rx=0.4,  # Zero-sequence magnetizing R/X ratio
+        si0_hv_partial=0.9,  # Leakage distribution factor on HV side (0.9 typical)
         name="Trafo PV 0.4/13.2 kV",
     )
 
@@ -65,7 +67,8 @@ def create_transformers(net: pp.pandapowerNet, n_pv, n_pv_inv, n2, n3, fault=Fal
         si0_hv_partial=0.9,
         name="Trafo Load 13.2/0.4 kV",
     )
- 
+
+
 # 1. Build the 5-Bus Network (MV: 13.2 kV | PV+BESS: 0.4 kV | LV Load: 0.4 kV L-L / 0.231 kV L-N)
 def build_pv_bess_network(include_bess=True, max_e_mwh=0.75) -> pp.pandapowerNet:
     """_summary_
@@ -109,6 +112,7 @@ def build_pv_bess_network(include_bess=True, max_e_mwh=0.75) -> pp.pandapowerNet
     pp.create_load(net, bus=n3, p_mw=0.35, q_mvar=0.12, name="LV Load")
     return net
 
+
 def build_sc_network() -> pp.pandapowerNet:
     net = pp.create_empty_network(f_hz=50.0)
 
@@ -120,10 +124,10 @@ def build_sc_network() -> pp.pandapowerNet:
         net,
         bus=n1,
         vm_pu=1.01,
-        s_sc_max_mva=250.0,   # Typical 13.2 kV substation fault level (~10.9 kA)
+        s_sc_max_mva=250.0,  # Typical 13.2 kV substation fault level (~10.9 kA)
         rx_max=0.1,
-        x0x_max=1.0,          # Zero-to-positive reactance ratio (X0/X1)
-        r0x0_max=0.4,         # Zero-sequence R0/X0 ratio
+        x0x_max=1.0,  # Zero-to-positive reactance ratio (X0/X1)
+        r0x0_max=0.4,  # Zero-sequence R0/X0 ratio
         name="External Grid",
     )
 
@@ -133,12 +137,11 @@ def build_sc_network() -> pp.pandapowerNet:
             net, b_from, b_to, length_km=0.6, std_type="NAYY 4x50 SE", name=name
         )
         # Add zero-sequence line parameters required for 1ph faults
-        net.line.at[idx, "r0_ohm_per_km"] = 2.56    # ~4x positive-sequence R1
-        net.line.at[idx, "x0_ohm_per_km"] = 0.32    # ~4x positive-sequence X1
+        net.line.at[idx, "r0_ohm_per_km"] = 2.56  # ~4x positive-sequence R1
+        net.line.at[idx, "x0_ohm_per_km"] = 0.32  # ~4x positive-sequence X1
         net.line.at[idx, "c0_nf_per_km"] = 180.0
 
     create_transformers(net, n_pv, n_pv_inv, n2, n3, fault=True)
-
 
     # 6. Inverter-Based Sources (IEC 60909 Static Generator Fault Contribution)
     # Solar PV (0.40 MW -> ~0.42 MVA inverter rating, k = 1.1 pu current limit)
@@ -193,7 +196,7 @@ class LoadFollowingTOUBESSController(Controller):
         eta=0.95,
         **kwargs,
     ):
-        super().__init__(net: pp.pandapowerNet, **kwargs)
+        super().__init__(net, **kwargs)
         self.storage_idx = storage_idx
         self.sgen_idx = sgen_idx
         self.load_idx = load_idx
@@ -274,12 +277,37 @@ class LoadFollowingTOUBESSController(Controller):
         )
         self.applied = True
 
+
 # 4. Run Simulation Helper Across SOH States
 def run_scenario(net: pp.pandapowerNet):
 
-    ConstControl(net, "sgen", "p_mw", [0], data_source=ds_profiles, profile_name=["pv_p_mw"], order=0)
-    ConstControl(net, "load", "p_mw", [0], data_source=ds_profiles, profile_name=["load_p_mw"], order=0)
-    ConstControl(net, "load", "q_mvar", [0], data_source=ds_profiles, profile_name=["load_q_mvar"], order=0)
+    ConstControl(
+        net,
+        "sgen",
+        "p_mw",
+        [0],
+        data_source=ds_profiles,
+        profile_name=["pv_p_mw"],
+        order=0,
+    )
+    ConstControl(
+        net,
+        "load",
+        "p_mw",
+        [0],
+        data_source=ds_profiles,
+        profile_name=["load_p_mw"],
+        order=0,
+    )
+    ConstControl(
+        net,
+        "load",
+        "q_mvar",
+        [0],
+        data_source=ds_profiles,
+        profile_name=["load_q_mvar"],
+        order=0,
+    )
 
     if include_bess:
         LoadFollowingTOUBESSController(
@@ -301,13 +329,22 @@ def run_scenario(net: pp.pandapowerNet):
     run_timeseries(net, time_steps=range(n_steps))
     return ow
 
+
 def summarize_case(ow, label):
     grid_mw = ow.output["res_ext_grid.p_mw"][0]
     import_mwh = grid_mw.clip(lower=0) * dt_hours
     daily_cost = float((import_mwh * tariff_usd_mwh).sum())
     peak_kw = float(grid_mw[pico_mask].max()) * 1000.0
-    min_soc = float(ow.output["storage.soc_percent"][0][pico_mask].min()) if "storage.soc_percent" in ow.output else np.nan
-    max_soc = float(ow.output["storage.soc_percent"][0].max()) if "storage.soc_percent" in ow.output else np.nan
+    min_soc = (
+        float(ow.output["storage.soc_percent"][0][pico_mask].min())
+        if "storage.soc_percent" in ow.output
+        else np.nan
+    )
+    max_soc = (
+        float(ow.output["storage.soc_percent"][0].max())
+        if "storage.soc_percent" in ow.output
+        else np.nan
+    )
     return {
         "Scenario": label,
         "Peak_Grid_kW": peak_kw,
@@ -315,6 +352,7 @@ def summarize_case(ow, label):
         "Max_SoC_%": max_soc,
         "Min_Evening_SoC_%": min_soc,
     }
+
 
 if __name__ == "__main__":
     # 3. Generate Identical 24-Hour Solar, Load, and Tariff Profiles
@@ -325,7 +363,9 @@ if __name__ == "__main__":
 
     clear_sky = 0.40 * np.exp(-0.5 * ((t_hours - 13.0) / 2.3) ** 2)
     clear_sky[(t_hours < 6.5) | (t_hours > 19.5)] = 0.0
-    clouds = np.where(clear_sky > 0.02, np.random.uniform(0.65, 1.05, size=n_steps), 1.0)
+    clouds = np.where(
+        clear_sky > 0.02, np.random.uniform(0.65, 1.05, size=n_steps), 1.0
+    )
     pv_profile = np.clip(clear_sky * clouds, 0.0, 0.40)
 
     load_p_mw = (
@@ -347,26 +387,26 @@ if __name__ == "__main__":
         )
     )
 
-    include_bess=False
-    soh_pct=100.0
+    include_bess = False
+    soh_pct = 100.0
     effective_mwh = 0.75 * (soh_pct / 100.0)
     net = build_pv_bess_network(include_bess=include_bess, max_e_mwh=effective_mwh)
-    
+
     ow_base = run_scenario(net)
 
-    include_bess=True
-    soh_pct=100.0
+    include_bess = True
+    soh_pct = 100.0
     effective_mwh = 0.75 * (soh_pct / 100.0)
     net = build_pv_bess_network(include_bess=include_bess, max_e_mwh=effective_mwh)
- 
-    ow_yr1 = run_scenario(net)   # 0.750 MWh
 
-    include_bess=True
-    soh_pct=85.0
+    ow_yr1 = run_scenario(net)  # 0.750 MWh
+
+    include_bess = True
+    soh_pct = 85.0
     effective_mwh = 0.75 * (soh_pct / 100.0)
     net = build_pv_bess_network(include_bess=include_bess, max_e_mwh=effective_mwh)
- 
-    ow_yr10 = run_scenario(net)   # 0.6375 MWh
+
+    ow_yr10 = run_scenario(net)  # 0.6375 MWh
 
     # 5. Extract Metrics & Verify Peak Shaving Retention
     pico_mask = (t_hours >= 18.0) & (t_hours < 23.0)
@@ -377,9 +417,13 @@ if __name__ == "__main__":
 
     comp_df = pd.DataFrame([base_stats, yr1_stats, yr10_stats])
     comp_df["Peak_Shaved_kW"] = base_stats["Peak_Grid_kW"] - comp_df["Peak_Grid_kW"]
-    comp_df["Annual_Energy_Sav_USD"] = (base_stats["Daily_Energy_Cost_USD"] - comp_df["Daily_Energy_Cost_USD"]) * 365.0
+    comp_df["Annual_Energy_Sav_USD"] = (
+        base_stats["Daily_Energy_Cost_USD"] - comp_df["Daily_Energy_Cost_USD"]
+    ) * 365.0
     comp_df["Annual_Demand_Sav_USD"] = comp_df["Peak_Shaved_kW"] * 15.0 * 12.0
-    comp_df["Total_Gross_Sav_USD"] = comp_df["Annual_Energy_Sav_USD"] + comp_df["Annual_Demand_Sav_USD"]
+    comp_df["Total_Gross_Sav_USD"] = (
+        comp_df["Annual_Energy_Sav_USD"] + comp_df["Annual_Demand_Sav_USD"]
+    )
 
     print("\n=== 0.25 MW / 0.75 MWh SOH DEGRADATION VERIFICATION ===")
 
@@ -399,6 +443,5 @@ if __name__ == "__main__":
 
     print("=== IEC 60909 SHORT-CIRCUIT RESULTS (1ph SLG vs. 3ph) ===")
     print(res_1ph.round(3).to_string(index=False))
-
 
     grph.plots_pyplot(ow_base=ow_base, ow_yr1=ow_yr1, ow_yr10=ow_yr10, t_hours=t_hours)
