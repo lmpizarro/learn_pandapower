@@ -10,7 +10,7 @@ import defs as defs
 import components as electComps
 import graphics as grph
 
-def create_buses(net):
+def create_buses(net: pp.pandapowerNet):
     n1 = electComps.Bus(net, vn_kv=defs.NominalVoltage.MEDIUM_VOLTAGE).create()
     n_pv = electComps.Bus(net, vn_kv=defs.NominalVoltage.MEDIUM_VOLTAGE).create()
     n_pv_inv = electComps.Bus(net, vn_kv=defs.NominalVoltage.LOW_VOLTAGE_LL).create()
@@ -19,7 +19,7 @@ def create_buses(net):
 
     return n1, n_pv, n_pv_inv, n2, n3
 
-def create_transformers(net, n_pv, n_pv_inv, n2, n3, fault=False):
+def create_transformers(net: pp.pandapowerNet, n_pv, n_pv_inv, n2, n3, fault=False):
     # 4. PV + BESS Step-Up Transformer (0.4 / 13.2 kV, 0.5 MVA, Dyn11)
     pp.create_transformer_from_parameters(
         net,
@@ -193,7 +193,7 @@ class LoadFollowingTOUBESSController(Controller):
         eta=0.95,
         **kwargs,
     ):
-        super().__init__(net, **kwargs)
+        super().__init__(net: pp.pandapowerNet, **kwargs)
         self.storage_idx = storage_idx
         self.sgen_idx = sgen_idx
         self.load_idx = load_idx
@@ -213,14 +213,14 @@ class LoadFollowingTOUBESSController(Controller):
         self.current_hour = 0.0
         self.applied = False
 
-    def time_step(self, net, time):
+    def time_step(self, net: pp.pandapowerNet, time):
         self.current_hour = time * self.dt_hours
         self.applied = False
 
-    def is_converged(self, net):
+    def is_converged(self, net: pp.pandapowerNet):
         return self.applied
 
-    def control_step(self, net):
+    def control_step(self, net: pp.pandapowerNet):
         p_pv = net.sgen.at[self.sgen_idx, "p_mw"]
         p_load = net.load.at[self.load_idx, "p_mw"]
         soc = net.storage.at[self.storage_idx, "soc_percent"]
@@ -275,7 +275,7 @@ class LoadFollowingTOUBESSController(Controller):
         self.applied = True
 
 # 4. Run Simulation Helper Across SOH States
-def run_scenario(net):
+def run_scenario(net: pp.pandapowerNet):
 
     ConstControl(net, "sgen", "p_mw", [0], data_source=ds_profiles, profile_name=["pv_p_mw"], order=0)
     ConstControl(net, "load", "p_mw", [0], data_source=ds_profiles, profile_name=["load_p_mw"], order=0)
