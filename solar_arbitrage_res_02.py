@@ -37,8 +37,14 @@ class Bus:
         return self.index
 
 
-VOLTAGE_13_2KV = 13.2
-VOLTAGE_4_0KV = 0.4 
+def create_buses(net):
+    n1 = Bus(net, vn_kv=NominalVoltage.MEDIUM_VOLTAGE).create()
+    n_pv = Bus(net, vn_kv=NominalVoltage.MEDIUM_VOLTAGE).create()
+    n_pv_inv = Bus(net, vn_kv=NominalVoltage.LOW_VOLTAGE_LL).create()
+    n2 = Bus(net, vn_kv=NominalVoltage.MEDIUM_VOLTAGE).create()
+    n3 = Bus(net, vn_kv=NominalVoltage.LOW_VOLTAGE_LL).create()
+
+    return n1, n_pv, n_pv_inv, n2, n3
 
 # 1. Build the 5-Bus Network (MV: 13.2 kV | PV+BESS: 0.4 kV | LV Load: 0.4 kV L-L / 0.231 kV L-N)
 def build_pv_bess_network(include_bess=True, max_e_mwh=0.75):
@@ -53,12 +59,7 @@ def build_pv_bess_network(include_bess=True, max_e_mwh=0.75):
     """
     net = pp.create_empty_network()
 
-    n1 = pp.create_bus(net, vn_kv=NominalVoltage.MEDIUM_VOLTAGE, name="Bus n1 (13.2 kV)")
-    n_pv = pp.create_bus(net, vn_kv=NominalVoltage.MEDIUM_VOLTAGE, name="Bus n_pv (13.2 kV)")
-    n_pv_inv = pp.create_bus(net, vn_kv=NominalVoltage.LOW_VOLTAGE_LL, name="Bus n_pv_inv (0.4 kV)")
-    n2 = pp.create_bus(net, vn_kv=NominalVoltage.MEDIUM_VOLTAGE, name="Bus n2 (13.2 kV)")
-    n3 = pp.create_bus(net, vn_kv=NominalVoltage.LOW_VOLTAGE_LL, name="Bus n3 (0.4/0.231 kV)")
-
+    n1, n_pv, n_pv_inv, n2, n3 = create_buses(net)
     pp.create_ext_grid(net, bus=n1, vm_pu=1.01, name="External Grid")
 
     pp.create_line(
@@ -229,12 +230,7 @@ def build_sc_network():
     net = pp.create_empty_network(f_hz=50.0)
 
     # 1. Buses (13.2 kV MV and 0.4 kV LV)
-    # n1 = pp.create_bus(net, vn_kv=13.2, name="Bus n1 (13.2 kV)")
-    n1 = Bus(net, vn_kv=NominalVoltage.MEDIUM_VOLTAGE).create()
-    n_pv = pp.create_bus(net, vn_kv=13.2, name="Bus n_pv (13.2 kV)")
-    n_pv_inv = pp.create_bus(net, vn_kv=0.4, name="Bus n_pv_inv (0.4 kV)")
-    n2 = pp.create_bus(net, vn_kv=13.2, name="Bus n2 (13.2 kV)")
-    n3 = pp.create_bus(net, vn_kv=0.4, name="Bus n3 (0.4 kV)")
+    n1, n_pv, n_pv_inv, n2, n3 = create_buses(net)
 
     # 2. External Grid (Positive + Zero-Sequence Short-Circuit Specs)
     pp.create_ext_grid(
