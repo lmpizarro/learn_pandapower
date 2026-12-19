@@ -77,6 +77,7 @@ def plots_pyplot(ow_base, ow_yr1, ow_yr10, t_hours):
 
 def call_pandapower_plot(net):
     import pandapower.plotting as plot
+    import pandapower as pp
 
     # 1. Export the entire electrical model + bus coordinates as human-readable JSON
     pp.to_json(net, "images/hybrid_pv_bess_network.json")

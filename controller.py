@@ -1,0 +1,108 @@
+from pandapower.control.basic_controller import Controller
+import pandapower as pp
+import numpy as np
+
+# 2. Load-Following Peak-Shaving + Solar-Clip-Only TOU Controller
+class LoadFollowingTOUBESSController(Controller):
+    def __init__(
+        self,
+        net,
+        storage_idx,
+        sgen_idx,
+        load_idx,
+        dt_hours=0.25,
+        offpeak_start_h=1.0,
+        offpeak_end_h=5.0,
+        p_grid_charge_mw=0.12,
+        soc_morning_target=50.0,
+        p_solar_target_mw=0.16,
+        peak_start_h=18.0,
+        peak_end_h=23.0,
+        p_target_grid_mw=0.48,
+        p_peak_discharge_max_mw=0.25,
+        soc_min=10.0,
+        soc_max=90.0,
+        eta=0.95,
+        **kwargs,
+    ):
+        super().__init__(net, **kwargs)
+        self.storage_idx = storage_idx
+        self.sgen_idx = sgen_idx
+        self.load_idx = load_idx
+        self.dt_hours = dt_hours
+        self.offpeak_start_h = offpeak_start_h
+        self.offpeak_end_h = offpeak_end_h
+        self.p_grid_charge_mw = p_grid_charge_mw
+        self.soc_morning_target = soc_morning_target
+        self.p_solar_target_mw = p_solar_target_mw
+        self.peak_start_h = peak_start_h
+        self.peak_end_h = peak_end_h
+        self.p_target_grid_mw = p_target_grid_mw
+        self.p_peak_discharge_max_mw = p_peak_discharge_max_mw
+        self.soc_min = soc_min
+        self.soc_max = soc_max
+        self.eta = eta
+        self.current_hour = 0.0
+        self.applied = False
+
+    def time_step(self, net: pp.pandapowerNet, time):
+        self.current_hour = time * self.dt_hours
+        self.applied = False
+
+    def is_converged(self, net: pp.pandapowerNet):
+        return self.applied
+
+    def control_step(self, net: pp.pandapowerNet):
+        p_pv = net.sgen.at[self.sgen_idx, "p_mw"]
+        p_load = net.load.at[self.load_idx, "p_mw"]
+        soc = net.storage.at[self.storage_idx, "soc_percent"]
+        max_e = net.storage.at[self.storage_idx, "max_e_mwh"]
+        p_max = net.storage.at[self.storage_idx, "max_p_mw"]
+        p_min = net.storage.at[self.storage_idx, "min_p_mw"]
+
+        # Mode 1: Overnight Off-Peak Grid Charge (01:00 - 05:00) up to 50% SoC
+        if self.offpeak_start_h <= self.current_hour < self.offpeak_end_h:
+            if soc < self.soc_morning_target:
+                e_needed = ((self.soc_morning_target - soc) / 100.0) * max_e
+                p_desired = min(
+                    self.p_grid_charge_mw, e_needed / (self.dt_hours * self.eta)
+                )
+            else:
+                p_desired = 0.0
+
+        # Mode 2: Load-Following Peak Shaving (18:00 - 23:00)
+        elif self.peak_start_h <= self.current_hour < self.peak_end_h:
+            p_shave_needed = max(0.0, (p_load - p_pv) - self.p_target_grid_mw)
+            p_desired = -min(self.p_peak_discharge_max_mw, p_shave_needed)
+
+        # Mode 3: Daytime Solar Clipping Only (06:30 - 16:00) -> Never discharge before 18:00
+        elif p_pv > self.p_solar_target_mw and self.current_hour < 16.0:
+            p_desired = p_pv - self.p_solar_target_mw
+
+        # Mode 4: Hold SoC (16:00 - 18:00 afternoon reserve & overnight standby)
+        else:
+            p_desired = 0.0
+
+        p_bess = np.clip(p_desired, p_min, p_max)
+
+        if p_bess > 0:
+            max_charge = (
+                ((self.soc_max - soc) / 100.0) * max_e / (self.dt_hours * self.eta)
+            )
+            p_bess = min(p_bess, max(0.0, max_charge))
+            delta_e = p_bess * self.dt_hours * self.eta
+        elif p_bess < 0:
+            max_discharge = (
+                ((soc - self.soc_min) / 100.0) * max_e * self.eta / self.dt_hours
+            )
+            p_bess = max(p_bess, -max(0.0, max_discharge))
+            delta_e = (p_bess * self.dt_hours) / self.eta
+        else:
+            delta_e = 0.0
+
+        net.storage.at[self.storage_idx, "p_mw"] = p_bess
+        net.storage.at[self.storage_idx, "soc_percent"] = (
+            soc + (delta_e / max_e) * 100.0
+        )
+        self.applied = True
+
