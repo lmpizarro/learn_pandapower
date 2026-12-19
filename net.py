@@ -1,31 +1,7 @@
 import pandapower as pp
 import buses as bss
 import transformers as trfrmr
-from typing import List
-
-def create_lines(net, line_def: List, fault: bool =  False ):
-    """_summary_
-
-    Args:
-        line_def (List): _description_ [("Line 1a", n1, n_pv), ("Line 1b", n_pv, n2)]
-        fault (bool, optional): _description_. Defaults to False.
-    """
-    if fault:
-        # 3. Medium Voltage Lines (NAYY 4x50 SE + Zero-Sequence Impedances)
-        for name, b_from, b_to in line_def:
-            idx = pp.create_line(
-                net, b_from, b_to, length_km=0.6, std_type="NAYY 4x50 SE", name=name
-            )
-            # Add zero-sequence line parameters required for 1ph faults
-            net.line.at[idx, "r0_ohm_per_km"] = 2.56  # ~4x positive-sequence R1
-            net.line.at[idx, "x0_ohm_per_km"] = 0.32  # ~4x positive-sequence X1
-            net.line.at[idx, "c0_nf_per_km"] = 180.0
-    else:
-        for name, b_from, b_to in line_def:
-            idx = pp.create_line(
-                net, b_from, b_to, length_km=0.6, std_type="NAYY 4x50 SE", name=name
-            )
-
+import lines as lns
 
 # 1. Build the 5-Bus Network (MV: 13.2 kV | PV+BESS: 0.4 kV | LV Load: 0.4 kV L-L / 0.231 kV L-N)
 def build_pv_bess_network(include_bess=True, max_e_mwh=0.75) -> pp.pandapowerNet:
@@ -44,7 +20,7 @@ def build_pv_bess_network(include_bess=True, max_e_mwh=0.75) -> pp.pandapowerNet
 
     pp.create_ext_grid(net, bus=n1, vm_pu=1.01, name="External Grid")
 
-    create_lines(net, [("Line 1a (13.2 kV)", n1, n_pv), ("Line 1b (13.2 kV)", n_pv, n2)], False)
+    lns.create_lines(net, [("Line 1a (13.2 kV)", n1, n_pv), ("Line 1b (13.2 kV)", n_pv, n2)], False)
 
     trfrmr.create_transformers(net, n_pv, n_pv_inv, n2, n3, fault=False)
 
@@ -84,7 +60,7 @@ def build_sc_network() -> pp.pandapowerNet:
         name="External Grid",
     )
     # 3. Medium Voltage Lines (NAYY 4x50 SE + Zero-Sequence Impedances)
-    create_lines(net, [("Line 1a", n1, n_pv), ("Line 1b", n_pv, n2)], True)
+    lns.create_lines(net, [("Line 1a", n1, n_pv), ("Line 1b", n_pv, n2)], True)
 
     trfrmr.create_transformers(net, n_pv, n_pv_inv, n2, n3, fault=True)
 
