@@ -61,7 +61,6 @@ def run_scenario(net: pp.pandapowerNet):
     run_timeseries(net, time_steps=range(n_steps))
     return ow
 
-
 def summarize_case(ow, label):
     grid_mw = ow.output["res_ext_grid.p_mw"][0]
     import_mwh = grid_mw.clip(lower=0) * dt_hours
