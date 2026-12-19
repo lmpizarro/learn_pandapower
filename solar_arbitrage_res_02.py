@@ -10,10 +10,6 @@ import pandapower.shortcircuit as sc
 from defs import NominalVoltage
 from components import Bus
 
-
-
-
-
 def create_buses(net):
     n1 = Bus(net, vn_kv=NominalVoltage.MEDIUM_VOLTAGE).create()
     n_pv = Bus(net, vn_kv=NominalVoltage.MEDIUM_VOLTAGE).create()
@@ -306,38 +302,6 @@ def build_sc_network():
     pp.create_load(net, bus=n3, p_mw=0.6, q_mvar=0.2, name="LV Load")
     return net
 
-
-# 3. Generate Identical 24-Hour Solar, Load, and Tariff Profiles
-np.random.seed(42)
-n_steps = 96
-dt_hours = 0.25
-t_hours = np.arange(n_steps) * dt_hours
-
-clear_sky = 0.40 * np.exp(-0.5 * ((t_hours - 13.0) / 2.3) ** 2)
-clear_sky[(t_hours < 6.5) | (t_hours > 19.5)] = 0.0
-clouds = np.where(clear_sky > 0.02, np.random.uniform(0.65, 1.05, size=n_steps), 1.0)
-pv_profile = np.clip(clear_sky * clouds, 0.0, 0.40)
-
-load_p_mw = (
-    0.25
-    + 0.17 * np.exp(-0.5 * ((t_hours - 12.5) / 3.5) ** 2)
-    + 0.33 * np.exp(-0.5 * ((t_hours - 20.2) / 1.8) ** 2)
-)
-load_q_mvar = load_p_mw * (0.20 / 0.60)
-
-tariff_usd_mwh = np.where(
-    (t_hours >= 18.0) & (t_hours < 23.0),
-    145.0,
-    np.where((t_hours >= 23.0) | (t_hours < 5.0), 55.0, 85.0),
-)
-
-ds_profiles = DFData(
-    pd.DataFrame(
-        {"pv_p_mw": pv_profile, "load_p_mw": load_p_mw, "load_q_mvar": load_q_mvar}
-    )
-)
-
-
 # 4. Run Simulation Helper Across SOH States
 def run_scenario(include_bess=True, soh_pct=100.0):
     effective_mwh = 0.75 * (soh_pct / 100.0)
@@ -367,14 +331,6 @@ def run_scenario(include_bess=True, soh_pct=100.0):
     run_timeseries(net, time_steps=range(n_steps))
     return ow
 
-
-ow_base = run_scenario(include_bess=False)
-ow_yr1 = run_scenario(include_bess=True, soh_pct=100.0)   # 0.750 MWh
-ow_yr10 = run_scenario(include_bess=True, soh_pct=85.0)   # 0.6375 MWh
-
-# 5. Extract Metrics & Verify Peak Shaving Retention
-pico_mask = (t_hours >= 18.0) & (t_hours < 23.0)
-
 def summarize_case(ow, label):
     grid_mw = ow.output["res_ext_grid.p_mw"][0]
     import_mwh = grid_mw.clip(lower=0) * dt_hours
@@ -390,108 +346,149 @@ def summarize_case(ow, label):
         "Min_Evening_SoC_%": min_soc,
     }
 
-base_stats = summarize_case(ow_base, "Baseline (PV Only)")
-yr1_stats = summarize_case(ow_yr1, "Year 1 (0.750 MWh / 100% SOH)")
-yr10_stats = summarize_case(ow_yr10, "Year 10 (0.638 MWh / 85% SOH)")
+def plots(ow_base, ow_yr1, ow_yr10):
+    fig, (ax1, ax2) = plt.subplots(
+        2, 1, figsize=(11, 7.2), sharex=True, height_ratios=(2, 1)
+    )
 
-comp_df = pd.DataFrame([base_stats, yr1_stats, yr10_stats])
-comp_df["Peak_Shaved_kW"] = base_stats["Peak_Grid_kW"] - comp_df["Peak_Grid_kW"]
-comp_df["Annual_Energy_Sav_USD"] = (base_stats["Daily_Energy_Cost_USD"] - comp_df["Daily_Energy_Cost_USD"]) * 365.0
-comp_df["Annual_Demand_Sav_USD"] = comp_df["Peak_Shaved_kW"] * 15.0 * 12.0
-comp_df["Total_Gross_Sav_USD"] = comp_df["Annual_Energy_Sav_USD"] + comp_df["Annual_Demand_Sav_USD"]
+    ax1.axvspan(
+        18.0,
+        23.0,
+        color="#fef08a",
+        alpha=0.45,
+        label="Pico Tariff Window (18:00–23:00)",
+    )
+    ax1.plot(
+        t_hours,
+        ow_base.output["res_ext_grid.p_mw"][0],
+        label="Baseline Grid Import (No BESS)",
+        color="#ef4444",
+        linestyle="--",
+        linewidth=1.8,
+    )
+    ax1.plot(
+        t_hours,
+        ow_yr1.output["res_ext_grid.p_mw"][0],
+        label="Year 1 Grid Import (100% SOH = 0.55 MWh)",
+        color="#10b981",
+        linewidth=2.3,
+    )
+    ax1.plot(
+        t_hours,
+        ow_yr10.output["res_ext_grid.p_mw"][0],
+        label="Year 10 Grid Import (85% SOH = 0.468 MWh)",
+        color="#2563eb",
+        linestyle="-.",
+        linewidth=2.0,
+    )
+    ax1.set_ylabel("External Grid Import (MW)")
+    ax1.set_title(
+        "0.25 MW / 0.55 MWh BESS Peak-Shaving Verification: Year 1 vs. Year 10 (85% SOH)",
+        fontweight="bold",
+    )
+    ax1.legend(loc="upper left", fontsize=8.8)
+    ax1.grid(True, linestyle="--", alpha=0.4)
 
-print("\n=== 0.25 MW / 0.75 MWh SOH DEGRADATION VERIFICATION ===")
+    ax2.plot(
+        t_hours,
+        ow_yr1.output["storage.soc_percent"][0],
+        label="Year 1 SoC (100% SOH)",
+        color="#10b981",
+        linewidth=2.2,
+    )
+    ax2.plot(
+        t_hours,
+        ow_yr10.output["storage.soc_percent"][0],
+        label="Year 10 SoC (85% SOH)",
+        color="#2563eb",
+        linestyle="-.",
+        linewidth=2.0,
+    )
+    ax2.axhline(
+        90,
+        color="#ef4444",
+        linestyle="--",
+        linewidth=1.1,
+        label="SoC Limits (10%–90%)",
+    )
+    ax2.axhline(10, color="#ef4444", linestyle="--", linewidth=1.1)
+    ax2.set_xlabel("Time (Hours)")
+    ax2.set_ylabel("State of Charge (%)")
+    ax2.set_ylim(0, 100)
+    ax2.set_xticks(range(0, 25, 2))
+    ax2.legend(loc="upper left", fontsize=8.8)
+    ax2.grid(True, linestyle="--", alpha=0.4)
 
-print(comp_df.round(2).to_string(index=False))
-
-net = build_sc_network()
-
-# Run IEC 60909 Single-Line-to-Ground (1ph) Short-Circuit Calculation
-sc.calc_sc(net, fault="1ph", case="max", ip=True, ith=True)
-res_1ph = net.res_bus_sc[["ikss_ka", "ip_ka", "ith_ka"]].copy()
-res_1ph.insert(0, "Bus", net.bus["name"])
-res_1ph.insert(1, "Vn_kV", net.bus["vn_kv"])
-
-# Run Three-Phase (3ph) Short-Circuit Calculation for comparison
-sc.calc_sc(net, fault="3ph", case="max", ip=True, ith=True)
-res_1ph["ikss_3ph_ka"] = net.res_bus_sc["ikss_ka"]
-
-print("=== IEC 60909 SHORT-CIRCUIT RESULTS (1ph SLG vs. 3ph) ===")
-print(res_1ph.round(3).to_string(index=False))
+    plt.tight_layout()
+    plt.show()
 
 
-fig, (ax1, ax2) = plt.subplots(
-    2, 1, figsize=(11, 7.2), sharex=True, height_ratios=(2, 1)
-)
+if __name__ == "__main__":
+    # 3. Generate Identical 24-Hour Solar, Load, and Tariff Profiles
+    np.random.seed(42)
+    n_steps = 96
+    dt_hours = 0.25
+    t_hours = np.arange(n_steps) * dt_hours
 
-ax1.axvspan(
-    18.0,
-    23.0,
-    color="#fef08a",
-    alpha=0.45,
-    label="Pico Tariff Window (18:00–23:00)",
-)
-ax1.plot(
-    t_hours,
-    ow_base.output["res_ext_grid.p_mw"][0],
-    label="Baseline Grid Import (No BESS)",
-    color="#ef4444",
-    linestyle="--",
-    linewidth=1.8,
-)
-ax1.plot(
-    t_hours,
-    ow_yr1.output["res_ext_grid.p_mw"][0],
-    label="Year 1 Grid Import (100% SOH = 0.55 MWh)",
-    color="#10b981",
-    linewidth=2.3,
-)
-ax1.plot(
-    t_hours,
-    ow_yr10.output["res_ext_grid.p_mw"][0],
-    label="Year 10 Grid Import (85% SOH = 0.468 MWh)",
-    color="#2563eb",
-    linestyle="-.",
-    linewidth=2.0,
-)
-ax1.set_ylabel("External Grid Import (MW)")
-ax1.set_title(
-    "0.25 MW / 0.55 MWh BESS Peak-Shaving Verification: Year 1 vs. Year 10 (85% SOH)",
-    fontweight="bold",
-)
-ax1.legend(loc="upper left", fontsize=8.8)
-ax1.grid(True, linestyle="--", alpha=0.4)
+    clear_sky = 0.40 * np.exp(-0.5 * ((t_hours - 13.0) / 2.3) ** 2)
+    clear_sky[(t_hours < 6.5) | (t_hours > 19.5)] = 0.0
+    clouds = np.where(clear_sky > 0.02, np.random.uniform(0.65, 1.05, size=n_steps), 1.0)
+    pv_profile = np.clip(clear_sky * clouds, 0.0, 0.40)
 
-ax2.plot(
-    t_hours,
-    ow_yr1.output["storage.soc_percent"][0],
-    label="Year 1 SoC (100% SOH)",
-    color="#10b981",
-    linewidth=2.2,
-)
-ax2.plot(
-    t_hours,
-    ow_yr10.output["storage.soc_percent"][0],
-    label="Year 10 SoC (85% SOH)",
-    color="#2563eb",
-    linestyle="-.",
-    linewidth=2.0,
-)
-ax2.axhline(
-    90,
-    color="#ef4444",
-    linestyle="--",
-    linewidth=1.1,
-    label="SoC Limits (10%–90%)",
-)
-ax2.axhline(10, color="#ef4444", linestyle="--", linewidth=1.1)
-ax2.set_xlabel("Time (Hours)")
-ax2.set_ylabel("State of Charge (%)")
-ax2.set_ylim(0, 100)
-ax2.set_xticks(range(0, 25, 2))
-ax2.legend(loc="upper left", fontsize=8.8)
-ax2.grid(True, linestyle="--", alpha=0.4)
+    load_p_mw = (
+        0.25
+        + 0.17 * np.exp(-0.5 * ((t_hours - 12.5) / 3.5) ** 2)
+        + 0.33 * np.exp(-0.5 * ((t_hours - 20.2) / 1.8) ** 2)
+    )
+    load_q_mvar = load_p_mw * (0.20 / 0.60)
 
-plt.tight_layout()
-plt.show()
+    tariff_usd_mwh = np.where(
+        (t_hours >= 18.0) & (t_hours < 23.0),
+        145.0,
+        np.where((t_hours >= 23.0) | (t_hours < 5.0), 55.0, 85.0),
+    )
 
+    ds_profiles = DFData(
+        pd.DataFrame(
+            {"pv_p_mw": pv_profile, "load_p_mw": load_p_mw, "load_q_mvar": load_q_mvar}
+        )
+    )
+
+    ow_base = run_scenario(include_bess=False)
+    ow_yr1 = run_scenario(include_bess=True, soh_pct=100.0)   # 0.750 MWh
+    ow_yr10 = run_scenario(include_bess=True, soh_pct=85.0)   # 0.6375 MWh
+
+    # 5. Extract Metrics & Verify Peak Shaving Retention
+    pico_mask = (t_hours >= 18.0) & (t_hours < 23.0)
+
+    base_stats = summarize_case(ow_base, "Baseline (PV Only)")
+    yr1_stats = summarize_case(ow_yr1, "Year 1 (0.750 MWh / 100% SOH)")
+    yr10_stats = summarize_case(ow_yr10, "Year 10 (0.638 MWh / 85% SOH)")
+
+    comp_df = pd.DataFrame([base_stats, yr1_stats, yr10_stats])
+    comp_df["Peak_Shaved_kW"] = base_stats["Peak_Grid_kW"] - comp_df["Peak_Grid_kW"]
+    comp_df["Annual_Energy_Sav_USD"] = (base_stats["Daily_Energy_Cost_USD"] - comp_df["Daily_Energy_Cost_USD"]) * 365.0
+    comp_df["Annual_Demand_Sav_USD"] = comp_df["Peak_Shaved_kW"] * 15.0 * 12.0
+    comp_df["Total_Gross_Sav_USD"] = comp_df["Annual_Energy_Sav_USD"] + comp_df["Annual_Demand_Sav_USD"]
+
+    print("\n=== 0.25 MW / 0.75 MWh SOH DEGRADATION VERIFICATION ===")
+
+    print(comp_df.round(2).to_string(index=False))
+
+    net = build_sc_network()
+
+    # Run IEC 60909 Single-Line-to-Ground (1ph) Short-Circuit Calculation
+    sc.calc_sc(net, fault="1ph", case="max", ip=True, ith=True)
+    res_1ph = net.res_bus_sc[["ikss_ka", "ip_ka", "ith_ka"]].copy()
+    res_1ph.insert(0, "Bus", net.bus["name"])
+    res_1ph.insert(1, "Vn_kV", net.bus["vn_kv"])
+
+    # Run Three-Phase (3ph) Short-Circuit Calculation for comparison
+    sc.calc_sc(net, fault="3ph", case="max", ip=True, ith=True)
+    res_1ph["ikss_3ph_ka"] = net.res_bus_sc["ikss_ka"]
+
+    print("=== IEC 60909 SHORT-CIRCUIT RESULTS (1ph SLG vs. 3ph) ===")
+    print(res_1ph.round(3).to_string(index=False))
+
+
+    plots(ow_base=ow_base, ow_yr1=ow_yr1, ow_yr10=ow_yr10)
