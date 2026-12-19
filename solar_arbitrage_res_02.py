@@ -452,24 +452,24 @@ if __name__ == "__main__":
             {"pv_p_mw": pv_profile, "load_p_mw": load_p_mw, "load_q_mvar": load_q_mvar}
         )
     )
+
     include_bess=False
     soh_pct=100.0
     effective_mwh = 0.75 * (soh_pct / 100.0)
-
     net = build_pv_bess_network(include_bess=include_bess, max_e_mwh=effective_mwh)
+    
     ow_base = run_scenario(net)
 
     include_bess=True
     soh_pct=100.0
     effective_mwh = 0.75 * (soh_pct / 100.0)
-
     net = build_pv_bess_network(include_bess=include_bess, max_e_mwh=effective_mwh)
  
     ow_yr1 = run_scenario(net)   # 0.750 MWh
+
     include_bess=True
     soh_pct=85.0
     effective_mwh = 0.75 * (soh_pct / 100.0)
-
     net = build_pv_bess_network(include_bess=include_bess, max_e_mwh=effective_mwh)
  
     ow_yr10 = run_scenario(net)   # 0.6375 MWh
@@ -508,3 +508,13 @@ if __name__ == "__main__":
 
 
     plots(ow_base=ow_base, ow_yr1=ow_yr1, ow_yr10=ow_yr10)
+
+
+    import pandapower.plotting as plot
+
+    # 1. Export the entire electrical model + bus coordinates as human-readable JSON
+    pp.to_json(net, "images/hybrid_pv_bess_network.json")
+
+    # 2. Export a scalable vector SVG single-line diagram via matplotlib
+    ax = plot.simple_plot(net, show_plot=False)
+    ax.figure.savefig("images/hybrid_pv_bess_sld.svg", format="svg", bbox_inches="tight")
