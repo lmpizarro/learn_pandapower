@@ -7,34 +7,11 @@ from pandapower.control.basic_controller import Controller
 from pandapower.timeseries import DFData, OutputWriter, run_timeseries
 import pandapower.shortcircuit as sc
 
-from dataclasses import dataclass, field
-from enum import Enum
-import uuid
+from defs import NominalVoltage
+from components import Bus
 
-class NominalVoltage(float, Enum):
-    MEDIUM_VOLTAGE = 13.2
-    SUBTRANSMISSION = 33.0
-    LOW_VOLTAGE_LL = 0.4
-    LOW_VOLTAGE_LN = 0.231
 
-@dataclass
-class Bus:
-    net: pp.pandapowerNet
-    vn_kv: float = NominalVoltage.MEDIUM_VOLTAGE
-    name: str = ""
-    index: int = field(init=False)  # Stores the pandapower bus index once created
 
-    def __post_init__(self):
-        v_val = float(self.vn_kv)
-        if not self.name:
-            short_id = uuid.uuid4().hex[:8]
-            self.name = f"Bus_{short_id} ({v_val} kV)"
-        elif f"({v_val} kV)" not in self.name:
-            self.name = f"{self.name} ({v_val} kV)"
-
-    def create(self) -> int:
-        self.index = int(pp.create_bus(self.net, vn_kv=float(self.vn_kv), name=self.name))
-        return self.index
 
 
 def create_buses(net):
