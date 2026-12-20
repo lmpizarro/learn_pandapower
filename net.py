@@ -1,3 +1,6 @@
+#
+# net.py
+#
 import pandapower as pp
 import buses as bss
 import e_transformers as trfrmr
@@ -22,8 +25,8 @@ def build_pv_bess_network(include_bess=True, max_e_mwh=0.75) -> pp.pandapowerNet
     pp.create_ext_grid(net, bus=n1, vm_pu=1.01, name="External Grid")
     
     net_lines = [
-        cmpnts.Lines(name="Line 1a (13.2 kV)", b_from=n1, b_to=n_pv, type_="NAYY 4x50 SE", length_km=0.6),
-        cmpnts.Lines(name="Line 1b (13.2 kV)", b_from=n_pv, b_to=n2, type_="NAYY 4x50 SE", length_km=0.6)
+        cmpnts.Line(name="Line 1a (13.2 kV)", b_from=n1, b_to=n_pv, type_="NAYY 4x50 SE", length_km=0.6),
+        cmpnts.Line(name="Line 1b (13.2 kV)", b_from=n_pv, b_to=n2, type_="NAYY 4x50 SE", length_km=0.6)
     ]
 
     lns.create_lines(net, net_lines)
@@ -67,8 +70,8 @@ def build_sc_network() -> pp.pandapowerNet:
     )
 
     net_lines = [
-        cmpnts.Lines(name="Line 1a", b_from=n1, b_to=n_pv, type_="NAYY 4x50 SE", length_km=0.6),
-        cmpnts.Lines(name="Line 1b", b_from=n_pv, b_to=n2, type_="NAYY 4x50 SE", length_km=0.6)
+        cmpnts.Line(name="Line 1a", b_from=n1, b_to=n_pv, type_="NAYY 4x50 SE", length_km=0.6),
+        cmpnts.Line(name="Line 1b", b_from=n_pv, b_to=n2, type_="NAYY 4x50 SE", length_km=0.6)
     ]
 
 

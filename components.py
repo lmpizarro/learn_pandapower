@@ -22,10 +22,8 @@ class Bus:
     def create(self, net: pp.pandapowerNet) -> int:
         self.index = int(pp.create_bus(net, vn_kv=float(self.vn_kv), name=self.name))
         return self.index
-
-
 @dataclass
-class Lines:
+class Line:
     name: str
     b_from: int | Any
     b_to: int | Any
@@ -69,15 +67,15 @@ if __name__ == "__main__":
     import defs as defs
     
     net = pp.create_empty_network(f_hz=50.0)
-    n1 = Bus(net, vn_kv=defs.NominalVoltage.MEDIUM_VOLTAGE).create()
-    n_pv = Bus(net, vn_kv=defs.NominalVoltage.MEDIUM_VOLTAGE).create()
-    n_pv_inv = Bus(net, vn_kv=defs.NominalVoltage.LOW_VOLTAGE_LL).create()
-    n2 = Bus(net, vn_kv=defs.NominalVoltage.MEDIUM_VOLTAGE).create()
-    n3 = Bus(net, vn_kv=defs.NominalVoltage.LOW_VOLTAGE_LL).create()
+    n1 = Bus(vn_kv=defs.NominalVoltage.MEDIUM_VOLTAGE).create(net)
+    n_pv = Bus(vn_kv=defs.NominalVoltage.MEDIUM_VOLTAGE).create(net)
+    n_pv_inv = Bus(vn_kv=defs.NominalVoltage.LOW_VOLTAGE_LL).create(net)
+    n2 = Bus(vn_kv=defs.NominalVoltage.MEDIUM_VOLTAGE).create(net)
+    n3 = Bus(vn_kv=defs.NominalVoltage.LOW_VOLTAGE_LL).create(net)
 
 
-    line_1a = Lines(name="Line 1a", b_from=n1, b_to=n_pv, type_="NAYY 4x50 SE", length_km=0.6)
-    line_1b = Lines(name="Line 1b", b_from=n_pv, b_to=n2, type_="NAYY 4x50 SE", length_km=0.6)
+    line_1a = Line(name="Line 1a", b_from=n1, b_to=n_pv, type_="NAYY 4x50 SE", length_km=0.6)
+    line_1b = Line(name="Line 1b", b_from=n_pv, b_to=n2, type_="NAYY 4x50 SE", length_km=0.6)
 
     idx_1a = line_1a.create(net)
     idx_1b = line_1b.create(net)

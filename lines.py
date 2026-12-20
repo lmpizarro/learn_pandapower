@@ -1,7 +1,7 @@
 from typing import List
 import components as cmpnts
 
-def create_lines(net, line_def: List[cmpnts.Lines]):
+def create_lines(net, line_def: List[cmpnts.Line]):
     """_summary_
 
     Args:
