@@ -6,7 +6,7 @@ import uuid
 
 @dataclass
 class Bus:
-    net: pp.pandapowerNet
+    
     vn_kv: float = NominalVoltage.MEDIUM_VOLTAGE
     name: str = ""
     index: int = field(init=False)  # Stores the pandapower bus index once created
@@ -19,8 +19,8 @@ class Bus:
         elif f"({v_val} kV)" not in self.name:
             self.name = f"{self.name} ({v_val} kV)"
 
-    def create(self) -> int:
-        self.index = int(pp.create_bus(self.net, vn_kv=float(self.vn_kv), name=self.name))
+    def create(self, net: pp.pandapowerNet) -> int:
+        self.index = int(pp.create_bus(net, vn_kv=float(self.vn_kv), name=self.name))
         return self.index
 
 
