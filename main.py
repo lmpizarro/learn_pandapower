@@ -9,7 +9,6 @@ import graphics as grph
 import controller as cntrlr
 import net as nt
 
-
 def summarize_case(ow, label, tariff_usd_mwh, dt_hours, pico_mask):
     grid_mw = ow.output["res_ext_grid.p_mw"][0]
     import_mwh = grid_mw.clip(lower=0) * dt_hours
@@ -33,24 +32,17 @@ def summarize_case(ow, label, tariff_usd_mwh, dt_hours, pico_mask):
         "Min_Evening_SoC_%": min_soc,
     }
 
-
-def main():
-    """
-    solar arbitrage
-    """
-    # 3. Generate Identical 24-Hour Solar, Load, and Tariff Profiles
-    np.random.seed(42)
-    n_steps = 96
-    dt_hours = 0.25
-    t_hours = np.arange(n_steps) * dt_hours
-
-    clear_sky = 0.40 * np.exp(-0.5 * ((t_hours - 13.0) / 2.3) ** 2)
+def create_pv_profile(t_hours, n_steps):
+    clear_sky = defs.POWER_INVERTER * np.exp(-0.5 * ((t_hours - 13.0) / 2.3) ** 2)
     clear_sky[(t_hours < 6.5) | (t_hours > 19.5)] = 0.0
     clouds = np.where(
         clear_sky > 0.02, np.random.uniform(0.65, 1.05, size=n_steps), 1.0
     )
-    pv_profile = np.clip(clear_sky * clouds, 0.0, 0.40)
+    pv_profile = np.clip(clear_sky * clouds, 0.0, defs.POWER_INVERTER)
 
+    return pv_profile
+
+def create_ds_profile(t_hours, pv_profile):
     load_p_mw = (
         0.25
         + 0.17 * np.exp(-0.5 * ((t_hours - 12.5) / 3.5) ** 2)
@@ -64,11 +56,40 @@ def main():
         )
     )
 
+    return ds_profiles
+
+def run_sc_single_line_to_ground(net):
+
+    # Run IEC 60909 Single-Line-to-Ground (1ph) Short-Circuit Calculation
+    sc.calc_sc(net, fault="1ph", case="max", ip=True, ith=True)
+    res_1ph = net.res_bus_sc[["ikss_ka", "ip_ka", "ith_ka"]].copy()
+    res_1ph.insert(0, "Bus", net.bus["name"])
+    res_1ph.insert(1, "Vn_kV", net.bus["vn_kv"])
+
+    # Run Three-Phase (3ph) Short-Circuit Calculation for comparison
+    sc.calc_sc(net, fault="3ph", case="max", ip=True, ith=True)
+    res_1ph["ikss_3ph_ka"] = net.res_bus_sc["ikss_ka"]
+
+    print("=== IEC 60909 SHORT-CIRCUIT RESULTS (1ph SLG vs. 3ph) ===")
+    print(res_1ph.round(3).to_string(index=False))
+
+def main():
+    """
+    solar arbitrage
+    """
+    # 3. Generate Identical 24-Hour Solar, Load, and Tariff Profiles
+    np.random.seed(42)
+    n_steps = 96
+    dt_hours = 0.25 # quarter hour
+    t_hours = np.arange(n_steps) * dt_hours
+
+    pv_profile = create_pv_profile(t_hours, n_steps)
+    ds_profiles = create_ds_profile(t_hours, pv_profile)
+
     include_bess = False
     soh_pct = 100.0
     effective_mwh = 0.75 * (soh_pct / 100.0)
     net = nt.build_pv_bess_network(include_bess=include_bess, max_e_mwh=effective_mwh)
-
     ow_base = cntrlr.run_scenario(
         net,
         ds_profiles=ds_profiles,
@@ -135,23 +156,10 @@ def main():
 
     print(comp_df.round(2).to_string(index=False))
 
-    net = nt.build_sc_network()
-
-    # Run IEC 60909 Single-Line-to-Ground (1ph) Short-Circuit Calculation
-    sc.calc_sc(net, fault="1ph", case="max", ip=True, ith=True)
-    res_1ph = net.res_bus_sc[["ikss_ka", "ip_ka", "ith_ka"]].copy()
-    res_1ph.insert(0, "Bus", net.bus["name"])
-    res_1ph.insert(1, "Vn_kV", net.bus["vn_kv"])
-
-    # Run Three-Phase (3ph) Short-Circuit Calculation for comparison
-    sc.calc_sc(net, fault="3ph", case="max", ip=True, ith=True)
-    res_1ph["ikss_3ph_ka"] = net.res_bus_sc["ikss_ka"]
-
-    print("=== IEC 60909 SHORT-CIRCUIT RESULTS (1ph SLG vs. 3ph) ===")
-    print(res_1ph.round(3).to_string(index=False))
-
     grph.plots_pyplot(ow_base=ow_base, ow_yr1=ow_yr1, ow_yr10=ow_yr10, t_hours=t_hours)
 
+    net = nt.build_sc_network()
+    run_sc_single_line_to_ground(net)
 
 if __name__ == "__main__":
     main()

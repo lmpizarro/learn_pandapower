@@ -6,6 +6,7 @@ import buses as bss
 import e_transformers as trfrmr
 import lines as lns
 import components as cmpnts
+import defs as defs
 
 # 1. Build the 5-Bus Network (MV: 13.2 kV | PV+BESS: 0.4 kV | LV Load: 0.4 kV L-L / 0.231 kV L-N)
 def build_pv_bess_network(include_bess=True, max_e_mwh=0.75) -> pp.pandapowerNet:
@@ -85,7 +86,7 @@ def build_sc_network() -> pp.pandapowerNet:
     pp.create_sgen(
         net,
         bus=n_pv_inv,
-        p_mw=0.40,
+        p_mw=defs.POWER_INVERTER,
         q_mvar=0.0,
         sn_mva=0.42,
         k=1.1,
