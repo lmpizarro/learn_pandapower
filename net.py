@@ -40,11 +40,13 @@ def build_pv_bess_network(include_bess=True, max_e_mwh=0.75) -> pp.pandapowerNet
         pp.create_storage(
             net,
             bus=n_pv_inv,
-            p_mw=0.0,
+            p_mw=0.0, # active power with sign charge > 0 discharge < 0
             max_e_mwh=max_e_mwh,
             soc_percent=15.0,
             max_p_mw=0.25,
             min_p_mw=-0.25,
+            max_q_mvar=0.25,      # Max reactive power absorbed (+0.25 Mvar, inductive)
+            min_q_mvar=-0.25,     # Max reactive power injected (-0.25 Mvar, capacitive)
             name=f"BESS 0.25MW/{max_e_mwh:.3f}MWh",
         )
 

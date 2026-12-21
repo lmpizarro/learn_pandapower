@@ -102,7 +102,6 @@ def main():
     soh_pct = 100.0
     effective_mwh = 0.75 * (soh_pct / 100.0)
     net = nt.build_pv_bess_network(include_bess=include_bess, max_e_mwh=effective_mwh)
-
     ow_yr1 = cntrlr.run_scenario(
         net,
         ds_profiles=ds_profiles,
@@ -157,7 +156,7 @@ def main():
     print(comp_df.round(2).to_string(index=False))
 
     grph.plots_pyplot(ow_base=ow_base, ow_yr1=ow_yr1, ow_yr10=ow_yr10, t_hours=t_hours)
-
+    grph.plot_voltage_support(ow_base=ow_base, ow_yr1=ow_yr1, t_hours=t_hours)
     net = nt.build_sc_network()
     run_sc_single_line_to_ground(net)
 

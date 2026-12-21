@@ -2,7 +2,7 @@ from pandapower.control.basic_controller import Controller
 from pandapower.control import ConstControl
 import pandapower as pp
 import numpy as np
-from pandapower.timeseries import DFData, OutputWriter, run_timeseries
+from pandapower.timeseries import OutputWriter, run_timeseries
 
 # 2. Load-Following Peak-Shaving + Solar-Clip-Only TOU Controller
 class LoadFollowingTOUBESSController(Controller):
@@ -102,7 +102,20 @@ class LoadFollowingTOUBESSController(Controller):
         else:
             delta_e = 0.0
 
+        # --- INSERT HERE (replaces the old single-line p_mw assignment) ---
+        s_rated_mva = 0.27
+        q_avail = np.sqrt(max(0.0, s_rated_mva**2 - p_bess**2))
+        q_min_dyn = max(net.storage.at[self.storage_idx, "min_q_mvar"], -q_avail)
+        q_max_dyn = min(net.storage.at[self.storage_idx, "max_q_mvar"], q_avail)
+
+        q_load = float(net.load.at[self.load_idx, "q_mvar"])
+        q_bess = float(np.clip(-q_load, q_min_dyn, q_max_dyn))
+
+        net.storage.at[self.storage_idx, "q_mvar"] = q_bess
+        # -----------------------------------------------------------------
+
         net.storage.at[self.storage_idx, "p_mw"] = p_bess
+        
         net.storage.at[self.storage_idx, "soc_percent"] = (
             soc + (delta_e / max_e) * 100.0
         )
@@ -152,10 +165,12 @@ def run_scenario(net: pp.pandapowerNet, ds_profiles, include_bess: bool, dt_hour
 
     ow = OutputWriter(net, time_steps=range(n_steps), output_path=None)
     ow.log_variable("res_ext_grid", "p_mw")
+    ow.log_variable("res_ext_grid", "q_mvar")  # Added: Feeder reactive power import
+    ow.log_variable("res_bus", "vm_pu")        # Added: Voltage magnitude (pu) for all 5 buses
     if include_bess:
         ow.log_variable("res_storage", "p_mw")
+        ow.log_variable("res_storage", "q_mvar")
         ow.log_variable("storage", "soc_percent")
 
     run_timeseries(net, time_steps=range(n_steps))
     return ow
-

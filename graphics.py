@@ -56,6 +56,47 @@ def plots_pyplot(ow_base, ow_yr1, ow_yr10, t_hours):
     plt.savefig("images/peak_shaving_verification.png", dpi=150)
     plt.show(block=True)
 
+def plot_voltage_support(ow_base, ow_yr1, t_hours, bus_idx: int = 4):
+    import numpy as np
+    import matplotlib.pyplot as plt
+
+    x = np.asarray(t_hours, dtype=float)
+    v_base = ow_base.output["res_bus.vm_pu"][bus_idx].to_numpy(dtype=float)
+    v_bess = ow_yr1.output["res_bus.vm_pu"][bus_idx].to_numpy(dtype=float)
+    q_grid_base = ow_base.output["res_ext_grid.q_mvar"][0].to_numpy(dtype=float)
+    q_grid_bess = ow_yr1.output["res_ext_grid.q_mvar"][0].to_numpy(dtype=float)
+
+    print(f"[Voltage Support] Bus n3 Min Voltage: {v_base.min():.4f} pu -> {v_bess.min():.4f} pu")
+    print(f"[Voltage Support] Max Grid Reactive Import: {q_grid_base.max():.3f} Mvar -> {q_grid_bess.max():.3f} Mvar")
+
+    fig, (ax1, ax2) = plt.subplots(
+        2, 1, figsize=(11, 7.2), sharex=True, height_ratios=(1.5, 1)
+    )
+
+    # Top Panel: Bus n3 (0.4 kV) Voltage Profile
+    ax1.axvspan(18.0, 23.0, color="#fef08a", alpha=0.45, label="Evening Peak Window (18:00–23:00)")
+    ax1.plot(x, v_base, label="Bus n3 Voltage — No BESS (pu)", color="#ef4444", linestyle="--", linewidth=1.8)
+    ax1.plot(x, v_bess, label="Bus n3 Voltage — With BESS P+Q Support (pu)", color="#10b981", linewidth=2.3)
+    ax1.axhline(1.00, color="gray", linestyle=":", linewidth=1.1, label="Nominal Voltage (1.00 pu)")
+    ax1.set_ylabel("Bus n3 Voltage (pu)")
+    ax1.set_title("24-Hour LV Bus Voltage Support & Feeder Reactive Power Compensation", fontweight="bold")
+    ax1.legend(loc="lower left", fontsize=8.8)
+    ax1.grid(True, linestyle="--", alpha=0.4)
+
+    # Bottom Panel: External Grid Reactive Power Import (Mvar)
+    ax2.plot(x, q_grid_base, label="Grid Reactive Import — No BESS (Mvar)", color="#ef4444", linestyle="--", linewidth=1.8)
+    ax2.plot(x, q_grid_bess, label="Grid Reactive Import — With BESS Q-Comp (Mvar)", color="#2563eb", linewidth=2.2)
+    ax2.axhline(0.0, color="black", linewidth=0.8)
+    ax2.set_xlabel("Time (Hours)")
+    ax2.set_ylabel("Grid Reactive Power (Mvar)")
+    ax2.set_xticks(range(0, 25, 2))
+    ax2.legend(loc="upper left", fontsize=8.8)
+    ax2.grid(True, linestyle="--", alpha=0.4)
+
+    plt.tight_layout()
+    plt.savefig("images/voltage_support_verification.png", dpi=150)
+    plt.show(block=True)
+
 
 def call_pandapower_plot(net):
     import pandapower.plotting as plot
