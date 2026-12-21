@@ -7,6 +7,7 @@ import e_transformers as trfrmr
 import lines as lns
 import components as cmpnts
 import defs as defs
+from typing import Dict
 
 # 1. Build the 5-Bus Network (MV: 13.2 kV | PV+BESS: 0.4 kV | LV Load: 0.4 kV L-L / 0.231 kV L-N)
 def build_pv_bess_network(include_bess=True, max_e_mwh=0.75) -> pp.pandapowerNet:
@@ -32,13 +33,17 @@ def build_pv_bess_network(include_bess=True, max_e_mwh=0.75) -> pp.pandapowerNet
 
     lns.create_lines(net, net_lines)
 
-    trafos = trfrmr.create_transformers(net, n_pv, n_pv_inv, n2, n3, fault=False)
-    print(f"trafos created {trafos}")
+    elements: Dict[str, int] = trfrmr.create_transformers(net, n_pv, n_pv_inv, n2, n3, fault=False)
 
     # Solar PV (0.4 MW) & AC-Coupled BESS (0.25 MW / max_e_mwh) at 0.4 kV
-    pp.create_sgen(net, bus=n_pv_inv, p_mw=0.0, q_mvar=0.0, type="PV", name="Solar PV")
+    name = "Solar PV"
+    id_solar_pv = pp.create_sgen(net, bus=n_pv_inv, p_mw=0.0, q_mvar=0.0, type="PV", name=name)
+    elements[name] = id_solar_pv # type: ignore
+
+    id_bess = None
+    name = f"BESS 0.25MW/{max_e_mwh:.3f}MWh"
     if include_bess:
-        pp.create_storage(
+        id_bess = pp.create_storage(
             net,
             bus=n_pv_inv,
             p_mw=0.0, # active power with sign charge > 0 discharge < 0
@@ -48,10 +53,14 @@ def build_pv_bess_network(include_bess=True, max_e_mwh=0.75) -> pp.pandapowerNet
             min_p_mw=-0.25,
             max_q_mvar=0.25,      # Max reactive power absorbed (+0.25 Mvar, inductive)
             min_q_mvar=-0.25,     # Max reactive power injected (-0.25 Mvar, capacitive)
-            name=f"BESS 0.25MW/{max_e_mwh:.3f}MWh",
+            name=name,
         )
+    elements[name] = id_bess  # type: ignore
 
-    pp.create_load(net, bus=n3, p_mw=0.35, q_mvar=0.12, name="LV Load")
+    name = "LV Load"
+    id_lv_load = pp.create_load(net, bus=n3, p_mw=0.35, q_mvar=0.12, name=name)
+    elements[name] = id_lv_load # type: ignore
+    print(f"elements created {elements}")
     return net
 
 
