@@ -1,10 +1,13 @@
 # e_transformer.py
 import pandapower as pp
 import defs as defs
+from typing import Dict
 
-def create_transformers(net: pp.pandapowerNet, n_pv, n_pv_inv, n2, n3, fault=False):
+def create_transformers(net: pp.pandapowerNet, n_pv, n_pv_inv, n2, n3, fault=False) -> Dict[str, int]:
     # 4. PV + BESS Step-Up Transformer (0.4 / 13.2 kV, 0.5 MVA, Dyn11)
-    pp.create_transformer_from_parameters(
+    trafos = {}
+    name = "Trafo PV 0.4/13.2 kV"
+    trafo_pv_id = pp.create_transformer_from_parameters(
         net,
         hv_bus=n_pv,
         lv_bus=n_pv_inv,
@@ -23,11 +26,14 @@ def create_transformers(net: pp.pandapowerNet, n_pv, n_pv_inv, n2, n3, fault=Fal
         mag0_percent=100.0,  # Zero-sequence magnetizing-to-leakage ratio (Z_mag0 / Z0)
         mag0_rx=0.4,  # Zero-sequence magnetizing R/X ratio
         si0_hv_partial=0.9,  # Leakage distribution factor on HV side (0.9 typical)
-        name="Trafo PV 0.4/13.2 kV",
+        name=name,
     )
 
+    trafos[name] = trafo_pv_id
+
+    name = "Trafo Load 13.2/0.4 kV"
     # 5. Load Step-Down Transformer (13.2 / 0.4 kV, 0.63 MVA, Dyn5)
-    pp.create_transformer_from_parameters(
+    trafo_load_id = pp.create_transformer_from_parameters(
         net,
         hv_bus=n2,
         lv_bus=n3,
@@ -46,5 +52,8 @@ def create_transformers(net: pp.pandapowerNet, n_pv, n_pv_inv, n2, n3, fault=Fal
         mag0_percent=100.0,
         mag0_rx=0.4,
         si0_hv_partial=0.9,
-        name="Trafo Load 13.2/0.4 kV",
+        name=name,
     )
+    trafos[name] = trafo_load_id
+
+    return trafos

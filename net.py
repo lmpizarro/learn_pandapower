@@ -32,7 +32,8 @@ def build_pv_bess_network(include_bess=True, max_e_mwh=0.75) -> pp.pandapowerNet
 
     lns.create_lines(net, net_lines)
 
-    trfrmr.create_transformers(net, n_pv, n_pv_inv, n2, n3, fault=False)
+    trafos = trfrmr.create_transformers(net, n_pv, n_pv_inv, n2, n3, fault=False)
+    print(f"trafos created {trafos}")
 
     # Solar PV (0.4 MW) & AC-Coupled BESS (0.25 MW / max_e_mwh) at 0.4 kV
     pp.create_sgen(net, bus=n_pv_inv, p_mw=0.0, q_mvar=0.0, type="PV", name="Solar PV")
