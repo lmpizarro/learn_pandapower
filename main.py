@@ -73,8 +73,8 @@ def run_sc_single_line_to_ground(net):
     print("=== IEC 60909 SHORT-CIRCUIT RESULTS (1ph SLG vs. 3ph) ===")
     print(res_1ph.round(3).to_string(index=False))
 
-def info_scenario(title, include_bess, soh_pct, effective_mwh):
-    print(f"{title} bess: {include_bess}, soh {soh_pct:.2}, mwh {effective_mwh:.2}")
+def info_scenario(title, include_bess, soh_pct):
+    print(f"{title} bess: {include_bess}, soh {soh_pct:.2}")
 
 def main():
     """
@@ -91,12 +91,10 @@ def main():
 
     include_bess = False
     soh_pct = 100.0
-    effective_mwh = 0.75 * (soh_pct / 100.0)
-    info_scenario("base", include_bess, soh_pct, effective_mwh)
+    info_scenario("base", include_bess, soh_pct)
     input()
-    net = nt.build_pv_bess_network(include_bess=include_bess, max_e_mwh=effective_mwh)
     ow_base = cntrlr.run_scenario(
-        net,
+        soh_pct,
         ds_profiles=ds_profiles,
         include_bess=include_bess,
         dt_hours=dt_hours,
@@ -105,13 +103,10 @@ def main():
 
     include_bess = True
     soh_pct = 100.0
-    effective_mwh = 0.75 * (soh_pct / 100.0)
-    info_scenario("yr1", include_bess, soh_pct, effective_mwh)
+    info_scenario("yr1", include_bess, soh_pct)
     input()
-
-    net = nt.build_pv_bess_network(include_bess=include_bess, max_e_mwh=effective_mwh)
     ow_yr1 = cntrlr.run_scenario(
-        net,
+        soh_pct,
         ds_profiles=ds_profiles,
         include_bess=include_bess,
         dt_hours=dt_hours,
@@ -120,12 +115,10 @@ def main():
 
     include_bess = True
     soh_pct = 85.0
-    effective_mwh = 0.75 * (soh_pct / 100.0)
-    info_scenario("yr10", include_bess, soh_pct, effective_mwh)
+    info_scenario("yr10", include_bess, soh_pct)
     input()
-    net = nt.build_pv_bess_network(include_bess=include_bess, max_e_mwh=effective_mwh)
     ow_yr10 = cntrlr.run_scenario(
-        net,
+        soh_pct,
         ds_profiles=ds_profiles,
         include_bess=include_bess,
         dt_hours=dt_hours,

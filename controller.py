@@ -3,6 +3,7 @@ from pandapower.control import ConstControl
 import pandapower as pp
 import numpy as np
 from pandapower.timeseries import OutputWriter, run_timeseries
+import net as nt
 
 # 2. Load-Following Peak-Shaving + Solar-Clip-Only TOU Controller
 class LoadFollowingTOUBESSController(Controller):
@@ -122,8 +123,10 @@ class LoadFollowingTOUBESSController(Controller):
         self.applied = True
 
 # 4. Run Simulation Helper Across SOH States
-def run_scenario(net: pp.pandapowerNet, ds_profiles, include_bess: bool, dt_hours, n_steps):
+def run_scenario(soh_pct:float, ds_profiles, include_bess: bool, dt_hours, n_steps):
 
+    max_e_mwh = effective_mwh = 0.75 * (soh_pct / 100.0)
+    net = nt.build_pv_bess_network(include_bess=include_bess, max_e_mwh=max_e_mwh)
     ConstControl(
         net,
         "sgen",
