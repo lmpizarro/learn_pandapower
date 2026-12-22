@@ -49,7 +49,7 @@ def build_net():
     )
     return net, bess, b_0_4
 
-from simulations import basic_simulation
+from simulations import basic_simulation, hour_simulation
 
 def main():
     net, bess, b_0_4 = build_net()
@@ -61,6 +61,7 @@ def main():
     print(net.res_trafo[["loading_percent", "p_hv_mw", "p_lv_mw"]])
 
     basic_simulation(net, bess, b_0_4)
+    hour_simulation(net, bess, b_0_4)
 
 if __name__ == "__main__":
     main()
